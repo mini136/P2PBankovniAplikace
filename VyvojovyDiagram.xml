@@ -1,0 +1,218 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="P2P Bank Node - Hacker">
+    <mxGraphModel dx="1422" dy="794" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1600" pageHeight="2400">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        
+        <!-- Title -->
+        <mxCell id="title" value="P2P BANK NODE - HACKER EDITION&#xa;(Producer/Consumer Architecture)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=20;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="400" y="20" width="800" height="60" as="geometry"/>
+        </mxCell>
+
+        <!-- NETWORK LAYER -->
+        <mxCell id="network_layer" value="NETWORK LAYER" style="swimlane;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="100" width="1520" height="280" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="tcp_manager" value="TCP SERVER MANAGER&#xa;(Facade Pattern)&#xa;&#xa;• Řídí lifecycle&#xa;• start()/stop()&#xa;• Graceful shutdown&#xa;• Statistics" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;verticalAlign=top" vertex="1" parent="network_layer">
+          <mxGeometry x="20" y="40" width="180" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="producer" value="CONNECTION PRODUCER&#xa;&#xa;• accept() loop&#xa;• Socket timeout(1s)&#xa;• Create task&#xa;• queue.put()&#xa;• Queue full → reject&#xa;• Log connections" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top" vertex="1" parent="network_layer">
+          <mxGeometry x="220" y="40" width="180" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="task_queue" value="TASK QUEUE&#xa;(Thread-safe)&#xa;&#xa;• Queue&lt;socket, addr&gt;&#xa;• maxsize:  100&#xa;• put(timeout=5)&#xa;• get(timeout=1)&#xa;• Backpressure" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;align=left;verticalAlign=top" vertex="1" parent="network_layer">
+          <mxGeometry x="420" y="40" width="180" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="consumer_pool" value="CONSUMER POOL&#xa;(Thread Pool)&#xa;&#xa;• N workers (20)&#xa;• queue. get()&#xa;• recv() data&#xa;• Parse commands&#xa;• Timeout (5s)&#xa;• Multi-command/conn" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;align=left;verticalAlign=top" vertex="1" parent="network_layer">
+          <mxGeometry x="620" y="40" width="180" height="120" as="geometry"/>
+        </mxCell>
+        
+        <!-- Arrows -->
+        <mxCell id="arrow1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="network_layer" source="producer" target="task_queue">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arrow2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="network_layer" source="task_queue" target="consumer_pool">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- PROTOCOL LAYER -->
+        <mxCell id="protocol_layer" value="PROTOCOL LAYER" style="swimlane;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="400" width="1520" height="220" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="cmd_processor" value="COMMAND PROCESSOR&#xa;(Facade)&#xa;&#xa;• Parse → Validate&#xa;• Route → Execute&#xa;• Format response&#xa;• Exception → ER" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;align=left;verticalAlign=top" vertex="1" parent="protocol_layer">
+          <mxGeometry x="220" y="40" width="180" height="140" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="parser" value="COMMAND PARSER&#xa;&#xa;• Regex patterns&#xa;• Split/Strip&#xa;• Type conversion&#xa;• IP validation&#xa;• Account validation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="protocol_layer">
+          <mxGeometry x="420" y="40" width="140" height="140" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="router" value="COMMAND ROUTER&#xa;&#xa;• Handler map&#xa;• Strategy selection&#xa;• Dynamic dispatch" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="protocol_layer">
+          <mxGeometry x="580" y="40" width="140" height="140" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="response" value="RESPONSE BUILDER&#xa;&#xa;• Format success&#xa;• Format error&#xa;• UTF-8 encode&#xa;• Newline append" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="protocol_layer">
+          <mxGeometry x="740" y="40" width="140" height="140" as="geometry"/>
+        </mxCell>
+
+        <!-- BUSINESS LOGIC LAYER -->
+        <mxCell id="business_layer" value="BUSINESS LOGIC LAYER" style="swimlane;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="640" width="1520" height="360" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="handlers_title" value="COMMAND HANDLERS (Command Pattern + Interface)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontStyle=1" vertex="1" parent="business_layer">
+          <mxGeometry x="20" y="35" width="400" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="local_handlers" value="LOCAL HANDLERS&#xa;&#xa;• BCHandler → IP&#xa;• ACHandler → Create&#xa;• BAHandler → Total $&#xa;• BNHandler → Count" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="business_layer">
+          <mxGeometry x="20" y="70" width="160" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="routable_handlers" value="ROUTABLE HANDLERS&#xa;(ESSENTIALS)&#xa;&#xa;• ADHandler → Deposit&#xa;• AWHandler → Withdraw&#xa;• ABHandler → Balance&#xa;• ARHandler → Remove&#xa;&#xa;Check local vs proxy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="business_layer">
+          <mxGeometry x="200" y="70" width="160" height="140" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="hacker_handler" value="HACKER HANDLER&#xa;&#xa;• RPHandler&#xa;  - Parse target&#xa;  - Trigger scan&#xa;  - Wait complete&#xa;  - Calculate plan&#xa;  - Format response" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="business_layer">
+          <mxGeometry x="380" y="70" width="160" height="140" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="bank_service" value="BANK SERVICE&#xa;(Singleton)&#xa;&#xa;• Thread Lock&#xa;• create_account()&#xa;• deposit()&#xa;• withdraw()&#xa;• get_balance()&#xa;• total_amount()&#xa;• client_count()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="business_layer">
+          <mxGeometry x="20" y="220" width="160" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="proxy_service" value="PROXY SERVICE&#xa;(ESSENTIALS)&#xa;&#xa;• Semaphore(5)&#xa;• Socket connect&#xa;• Send command&#xa;• Recv response&#xa;• Timeout (5s)&#xa;• Retry logic" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="business_layer">
+          <mxGeometry x="200" y="220" width="160" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="network_scanner" value="NETWORK SCANNER&#xa;(HACKER)&#xa;&#xa;• scan_network()&#xa;• Producer/Consumer&#xa;• 50 workers&#xa;• Returns List[BankInfo]&#xa;• Generator for IPs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="business_layer">
+          <mxGeometry x="380" y="220" width="160" height="120" as="geometry"/>
+        </mxCell>
+
+        <!-- NETWORK DISCOVERY LAYER -->
+        <mxCell id="discovery_layer" value="NETWORK DISCOVERY LAYER (HACKER)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=14;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="1020" width="1520" height="280" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="scan_producer" value="SCAN PRODUCER&#xa;&#xa;• IP Generator (yield)&#xa;• Skip self IP&#xa;• Range 1-254&#xa;• queue.put()&#xa;• Lazy generation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="discovery_layer">
+          <mxGeometry x="20" y="40" width="180" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="scan_queue" value="SCAN QUEUE&#xa;&#xa;• Queue&lt;ScanTask&gt;&#xa;• maxsize: 1000&#xa;• Thread-safe&#xa;• IP tasks" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="discovery_layer">
+          <mxGeometry x="220" y="40" width="180" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="scan_consumers" value="SCAN CONSUMERS&#xa;(50 Workers)&#xa;&#xa;• Connect (timeout 2s)&#xa;• Send BC/BA/BN&#xa;• Validate response&#xa;• Put to discovered&#xa;• Handle errors" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="discovery_layer">
+          <mxGeometry x="420" y="40" width="180" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="discovered_queue" value="DISCOVERED QUEUE&#xa;&#xa;• Queue&lt;BankInfo&gt;&#xa;• Thread-safe&#xa;• Results collection" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="discovery_layer">
+          <mxGeometry x="620" y="40" width="180" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="aggregator" value="AGGREGATOR&#xa;(Consumer)&#xa;&#xa;• Collect BankInfo&#xa;• Build network_map&#xa;• Log discoveries&#xa;• Set complete event" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="discovery_layer">
+          <mxGeometry x="820" y="40" width="180" height="120" as="geometry"/>
+        </mxCell>
+
+        <!-- Scan arrows -->
+        <mxCell id="scan_arrow1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="discovery_layer" source="scan_producer" target="scan_queue">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="scan_arrow2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="discovery_layer" source="scan_queue" target="scan_consumers">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="scan_arrow3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="discovery_layer" source="scan_consumers" target="discovered_queue">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="scan_arrow4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="discovery_layer" source="discovered_queue" target="aggregator">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- ROBBERY PLANNING LAYER -->
+        <mxCell id="robbery_layer" value="ROBBERY PLANNING LAYER (HACKER)" style="swimlane;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=14;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="1320" width="1520" height="340" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="planner_title" value="ROBBERY PLANNER - Algoritmizace" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontStyle=1" vertex="1" parent="robbery_layer">
+          <mxGeometry x="20" y="35" width="300" height="30" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="phase1" value="FÁZE 1: PREPROCESSING&#xa;&#xa;• Filter banks (amount &gt; 0)&#xa;• Calculate efficiency&#xa;  (amount / clients)&#xa;• Sort DESC (Lambda)&#xa;• O(n log n)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="robbery_layer">
+          <mxGeometry x="20" y="70" width="180" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="phase2" value="FÁZE 2: GREEDY&#xa;&#xa;• Iterate sorted banks&#xa;• Add until target&#xa;• Track sum &amp; clients&#xa;• Fast solution&#xa;• O(n)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="robbery_layer">
+          <mxGeometry x="220" y="70" width="180" height="120" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="phase3" value="FÁZE 3: DYNAMIC PROG&#xa;&#xa;• 0-1 Knapsack variant&#xa;• dp[i][amt] = min_clients&#xa;• Backtrack solution&#xa;• Optimal result&#xa;• O(n * target)&#xa;• O(n * target) memory" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="robbery_layer">
+          <mxGeometry x="420" y="70" width="180" height="140" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="phase4" value="FÁZE 4: SELECTION&#xa;&#xa;• Compare plans&#xa;• Check target reached&#xa;• Minimize clients&#xa;• Return best plan&#xa;• Format response" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="robbery_layer">
+          <mxGeometry x="620" y="70" width="180" height="120" as="geometry"/>
+        </mxCell>
+
+        <!-- DATA LAYER -->
+        <mxCell id="data_layer" value="DATA LAYER" style="swimlane;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="1680" width="760" height="280" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="models" value="MODELS (OOP)&#xa;&#xa;Account: &#xa;• account_number (int)&#xa;• balance (long)&#xa;• created_at&#xa;&#xa;Transaction:&#xa;• id, type, amount&#xa;• timestamp, source_ip&#xa;&#xa;BankInfo (HACKER):&#xa;• ip, amount, clients&#xa;&#xa;RobberyPlan (HACKER):&#xa;• banks, achieved&#xa;• total_clients" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="data_layer">
+          <mxGeometry x="20" y="40" width="180" height="220" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="repositories" value="REPOSITORIES&#xa;(Repository Pattern)&#xa;&#xa;AccountRepository:&#xa;• save()&#xa;• find_by_number()&#xa;• find_all()&#xa;• delete()&#xa;• exists()&#xa;• count()&#xa;&#xa;TransactionRepository:&#xa;• save()&#xa;• find_by_account()&#xa;• audit queries" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="data_layer">
+          <mxGeometry x="220" y="40" width="180" height="220" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="database" value="SQLite DATABASE&#xa;&#xa;accounts:&#xa;• account_number PK&#xa;• balance (NOT NULL)&#xa;• created_at&#xa;&#xa;transactions:&#xa;• transaction_id PK&#xa;• account_number FK&#xa;• type, amount&#xa;• timestamp, source_ip&#xa;&#xa;• WAL mode&#xa;• Indexes&#xa;• Transactions" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="data_layer">
+          <mxGeometry x="420" y="40" width="160" height="220" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="backup" value="JSON BACKUP&#xa;&#xa;• Periodic save&#xa;• Timer thread&#xa;• Atomic write&#xa;• Recovery on start&#xa;• Interval config" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="data_layer">
+          <mxGeometry x="600" y="40" width="140" height="220" as="geometry"/>
+        </mxCell>
+
+        <!-- CROSS-CUTTING LAYER -->
+        <mxCell id="crosscut_layer" value="CROSS-CUTTING CONCERNS" style="swimlane;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=14;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="820" y="1680" width="740" height="280" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="logger" value="LOGGER&#xa;(Singleton)&#xa;&#xa;• Log levels&#xa;• Console + File&#xa;• Daily rotation&#xa;• Thread-safe&#xa;• Format timestamps" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="crosscut_layer">
+          <mxGeometry x="20" y="40" width="140" height="110" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="config" value="CONFIG MANAGER&#xa;(Singleton)&#xa;&#xa;• Load JSON&#xa;• Validation&#xa;• All settings&#xa;• Hot reload" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="crosscut_layer">
+          <mxGeometry x="180" y="40" width="140" height="110" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="iphelper" value="IP HELPER&#xa;&#xa;• get_local_ip()&#xa;• validate_ip()&#xa;• is_local_ip()&#xa;• parse_range()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="crosscut_layer">
+          <mxGeometry x="340" y="40" width="140" height="110" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="exceptions" value="EXCEPTIONS&#xa;&#xa;BankException (base)&#xa;• InvalidCommand&#xa;• AccountNotFound&#xa;• InsufficientFunds&#xa;• Timeout&#xa;• NetworkScan&#xa;+ více..." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="crosscut_layer">
+          <mxGeometry x="20" y="160" width="140" height="110" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="stats" value="STATISTICS&#xa;(Observer)&#xa;&#xa;• Counters&#xa;• Metrics&#xa;• Thread-safe&#xa;• Periodic dump&#xa;• get_snapshot()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=10;align=left;verticalAlign=top" vertex="1" parent="crosscut_layer">
+          <mxGeometry x="180" y="160" width="140" height="110" as="geometry"/>
+        </mxCell>
+
+        <!-- LEGEND -->
+        <mxCell id="legend" value="LEGENDA KONCEPTŮ ZE ŠKOLY" style="swimlane;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=12;fontStyle=1" vertex="1" parent="1">
+          <mxGeometry x="40" y="1980" width="1520" height="200" as="geometry"/>
+        </mxCell>
+        
+        <mxCell id="legend_text" value="✅ OOP:  Account, Transaction, BankInfo, RobberyPlan, Services, Handlers&#xa;✅ Dědičnost &amp; Interface: ICommandHandler → BC/AC/AD/AW/AB/AR/BA/BN/RP Handlers&#xa;✅ String Processing:  Regex, split, strip, parsing, validace IP/účtu/částky&#xa;✅ Collections: Dictionary (map), List, Queue, Set&#xa;✅ Exceptions: Custom hierarchy, try/except, raise&#xa;✅ Modules: network/, services/, data/, utils/&#xa;✅ Lambda: Sorting efficiency, sum balancí, list comprehensions&#xa;✅ Generator: IP yield pro lazy evaluation&#xa;✅ Parallel Programming: Thread pools, Producer/Consumer, Semaphores&#xa;✅ Práce se soubory: JSON backup, logging, config&#xa;✅ Relační DB: SQLite, tables, FK, indexes, transactions&#xa;✅ TCP:  Socket, accept, recv, send, timeouts&#xa;✅ Patterns:  Singleton, Command, Strategy, Repository, Facade, Observer, Producer/Consumer, Proxy&#xa;✅ Algoritmizace: Greedy O(n log n), DP O(n*target), Knapsack, složitost analýza" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=9" vertex="1" parent="legend">
+          <mxGeometry x="10" y="30" width="1500" height="160" as="geometry"/>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

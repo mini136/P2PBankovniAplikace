@@ -1,0 +1,500 @@
+POROVNÁNÍ SE ZADÁNÍM (pan ředitel) vs. moje řešení (diagram)
+
+CO PO MĚ ZADÁNÍ CHCE:
+1) P2P node (každý node = jedna banka), komunikace v síti mezi spolužáky
+2) Spustitelné na školním PC bez IDE, ovládání přes PuTTY/telnet
+3) TCP server naslouchající na portu 65525–65535 (port musí být nastavitelný)
+4) Textový protokol v UTF-8, jednořádkové zprávy (každý příkaz = jeden řádek)
+5) Povinné příkazy a přesné formáty:
+   - BC -> vrací kód banky (moje IP)
+   - AC -> vytvoří účet 10000–99999, vrátí <account>/<ip>
+   - AD <account>/<ip> <number> -> vklad, odpověď AD
+   - AW <account>/<ip> <number> -> výběr, odpověď AW nebo ER (např. nedostatek)
+   - AB <account>/<ip> -> zůstatek, odpověď AB <number>
+   - AR <account>/<ip> -> smaže účet jen když balance=0, odpověď AR nebo ER
+   - BA -> součet všech peněz v bance, odpověď BA <number>
+   - BN -> počet klientů/účtů v bance, odpověď BN <number>
+   - chybová odpověď: ER <message>
+6) Timeouty:
+   - defaultně 5s pro odpovědi na příkazy
+   - timeout i pro obsluhu klientů (nesmí viset spojení donekonečna)
+7) Logování:
+   - logovat vlastní provoz + spolupráci s dalšími nody (dohledatelnost)
+8) Persistence:
+   - po restartu se nesmí ztratit účty a zůstatky
+9) ESSENTIALS varianta:
+   - AD/AW/AB při cizí IP fungují jako proxy (přepošlou příkaz na cílový node)
+10) HACKER varianta:
+   - příkaz RP <number> jen pro můj server
+   - projde síť, zjistí BA a BN pro každou banku
+   - naplánuje loupež: co nejblíž cílové částce + okrást co nejméně klientů
+   - lze vyloupit jen celou banku nebo nic (vybírám subset bank)
+
+ČÍM TO ŘEŠÍM V MOJÍ ARCHITEKTUŘE (DIAGRAM):
+A) Network layer (TCP server + paralelismus):
+   - TCP Server Manager (start/stop, graceful shutdown, statistiky)
+   - Connection Producer (accept(), vytvoří task, loguje spojení)
+   - Task Queue (thread-safe, backpressure)
+   - Consumer Pool (thread pool, zpracování klientů paralelně)
+
+B) Protocol layer (přesný protokol zadání):
+   - Command Parser (regex/split, validace formátů: IP, účet, číslo)
+   - Command Router (rozhodne local vs proxy, výběr handleru)
+   - Response Builder (odpovědi BC/AC/... nebo ER, UTF-8, jednořádkově)
+
+C) Business logic layer (Command pattern + požadované příkazy):
+   - Local handlers: BC, AC, AD, AW, AB, AR, BA, BN
+   - Proxy service (ESSENTIALS): AD/AW/AB s cizí IP -> socket connect -> pošle příkaz -> vrátí odpověď
+   - Bank service: thread-safe operace nad účty (deposit/withdraw/balance/remove, součty)
+
+D) Network discovery + RP (HACKER):
+   - Network Scanner: paralelní scan IP rozsahu, sběr bank v síti
+   - Aggregator: sestaví mapu bank (IP -> BA, BN)
+   - Robbery Planner: algoritmy (greedy / dynamic programming / selection)
+     cíl: co nejblíž částce + minimum klientů, vybírá pouze celé banky
+
+E) Data layer (persistentní uložení):
+   - SQLite DB (accounts, transactions) + případný JSON backup
+   - po restartu se načte stav účtů a zůstatků
+
+F) Cross-cutting concerns:
+   - Config manager (port, IP, timeouty, nastavení)
+   - Logger + Statistics (provoz, proxy, scan, metriky)
+   - Exceptions (jednotné chyby -> ER <message>)
+
+DETAILNÍ POPIS MODULŮ A NÁVAZNOSTÍ (diagram) – jak to celé funguje
+
+0) ZÁKLADNÍ MYŠLENKA (co je node)
+- Jeden node = jedna banka.
+- Node je TCP server v síti školy, na který se připojí klient (PuTTY/telnet).
+- Klient posílá textové příkazy (UTF-8, jeden řádek) a node vrací textovou odpověď.
+- Node zároveň umí fungovat i jako klient (proxy) – když přijde AD/AW/AB s cizí IP, připojí se na cizí node a příkaz mu přepošle.
+- V HACKER režimu node umí navíc příkaz RP, který si sám projde síť a sestaví plán loupeže.
+
+======================================================================
+1) NETWORK LAYER – příjem spojení a paralelní obsluha (TCP server)
+======================================================================
+
+1.1 TCP SERVER MANAGER (Facade)
+Úloha:
+- Řídí celý životní cyklus serveru.
+- Zodpovídá za start, stop, graceful shutdown.
+- Spouští a ukončuje klíčové komponenty: accept loop, fronty, worker pool.
+- Sbírá základní statistiky (počet spojení, chyb, průměrné časy).
+
+Jak funguje:
+- start():
+  - načte konfiguraci (port, timeouty, ip) z Config Manageru
+  - vytvoří ServerSocket a začne naslouchat
+  - spustí Connection Producer (accept loop)
+  - inicializuje Task Queue
+  - spustí Consumer Pool (N workerů)
+- stop():
+  - nastaví stop flag
+  - zavře ServerSocket (tím se accept loop ukončí)
+  - nechá doběhnout zpracování rozpracovaných tasků
+  - korektně zavře DB / flush logy / případný JSON snapshot
+
+Napojení:
+- volá Config Manager (nastavení)
+- používá Logger (start/stop, chyby)
+- drží reference na Producer, Queue, Pool
+
+------------------------------------------------------------
+
+1.2 CONNECTION PRODUCER (accept loop)
+Úloha:
+- Přijímá nové TCP spojení (accept).
+- Pro každé spojení vytvoří "task" (např. objekt obsahující socket + metadata).
+- Vkládá task do Task Queue.
+- Dělá základní ochranu proti zahlcení (backpressure).
+
+Jak funguje krokově:
+- běží ve vlastním vlákně (neblokuje workery)
+- accept() -> získá Socket
+- nastaví socket timeout pro klienta (client handling timeout)
+- zaloguje "CONNECTED <remote_ip:port>"
+- zabalí socket do tasku
+- pokusí se vložit do Task Queue:
+  - pokud je fronta plná -> spojení odmítne (reject) a zaloguje overload
+
+Napojení:
+- posílá práci do Task Queue
+- používá Logger (connection events)
+
+------------------------------------------------------------
+
+1.3 TASK QUEUE (thread-safe queue + backpressure)
+Úloha:
+- Je to "buffer" mezi příjmem spojení a reálným zpracováním.
+- Umožní serveru přežít špičky (100 klientů naráz).
+- Zajišťuje thread-safe komunikaci Producer -> Consumer.
+- Přidává backpressure: omezuje max velikost fronty.
+
+Jak funguje:
+- put(task): vloží task, případně čeká/odmítne dle strategie
+- get(): worker si vezme další task
+- queue size limit (např. 100/1000) -> ochrana proti DoS
+
+Napojení:
+- Producer do ní vkládá
+- Consumers z ní berou
+
+------------------------------------------------------------
+
+1.4 CONSUMER POOL (Thread pool = paralelní obsluha klientů)
+Úloha:
+- Je to sada worker vláken, které zpracují klienty paralelně.
+- Každý worker vezme task ze queue a obsluhuje socket.
+- Zajišťuje, že více klientů může pracovat zároveň (zadání chce paralelismus).
+
+Jak funguje:
+- N workerů (např. 20)
+- worker loop:
+  - task = queue.get()
+  - handleClient(task.socket):
+    - čte řádky od klienta (line-based)
+    - pro každý řádek:
+      - předá dál do Protocol Layer
+      - pošle zpět odpověď (line + newline)
+    - spojení neukončuje automaticky (ukončí klient nebo timeout)
+
+Napojení:
+- volá Command Processor / Parser / Router / Response Builder
+- používá Logger (command log + duration)
+- má timeouty (per client i per request)
+
+======================================================================
+2) PROTOCOL LAYER – z textu udělám příkaz, vyhodnotím, vrátím odpověď
+======================================================================
+
+2.1 COMMAND PROCESSOR (Facade nad protokolem)
+Úloha:
+- Jedno vstupní místo: vezme text řádku a vrátí text odpovědi.
+- Ošetří chyby tak, aby ven nikdy nešla výjimka, ale ER <message>.
+- Měří čas zpracování (kvůli timeoutu).
+
+Jak funguje:
+- process(line):
+  - startTimer
+  - parsed = Command Parser.parse(line)
+  - result = Command Router.dispatch(parsed)
+  - response = Response Builder.build(result)
+  - pokud duration > request timeout -> ER Timeout
+  - return response
+- catch(Exception e):
+  - log error
+  - return "ER <message>"
+
+Napojení:
+- volá Parser, Router, Response Builder
+- používá Exceptions mapování (BankException -> ER text)
+- používá Logger
+
+------------------------------------------------------------
+
+2.2 COMMAND PARSER (syntaxe + validace formátu)
+Úloha:
+- Rozparsuje řádek na: kód příkazu + argumenty.
+- Validuje formát:
+  - že příkaz začíná dvoupísmenným kódem
+  - že IP vypadá jako IPv4
+  - že účet je 10000–99999
+  - že number je 0..Long.MAX_VALUE
+- Vytvoří interní reprezentaci příkazu (CommandRequest).
+
+Jak funguje podle typů:
+- BC:
+  - musí být přesně "BC" (případně toleruje whitespace)
+- AC:
+  - "AC"
+- AD/AW:
+  - "AD <account>/<ip> <number>"
+  - rozdělí na tokeny, ověří slash část
+- AB/AR:
+  - "AB <account>/<ip>"
+- BA/BN:
+  - "BA" / "BN"
+- RP:
+  - "RP <number>" (jen lokálně)
+
+Napojení:
+- když je formát špatně -> vyhodí ParseException => ER
+- předává request Routeru
+
+------------------------------------------------------------
+
+2.3 COMMAND ROUTER (rozhodnutí kam to poslat)
+Úloha:
+- Z parsed requestu rozhodne:
+  1) je to local command? (cílová ip = moje ip)
+  2) je to proxy command? (AD/AW/AB s cizí ip)
+  3) je to hacker-only (RP)
+- Potom zavolá správný handler/service.
+
+Jak funguje:
+- if code in [BC, AC, AR, BA, BN] -> vždy local
+- if code in [AD, AW, AB]:
+  - pokud ip == moje_ip -> local
+  - jinak -> proxy service (connect na cizí ip)
+- if code == RP:
+  - povoleno jen lokálně (neproxyovat)
+  - volá Network Scanner + Robbery Planner
+
+Napojení:
+- volá Local Handlers (Bank Service)
+- volá Proxy Service
+- volá Hacker modul (Scanner + Planner)
+
+------------------------------------------------------------
+
+2.4 RESPONSE BUILDER (výstupní formát protokolu)
+Úloha:
+- Z interního výsledku udělá přesný text odpovědi.
+- Hlídá, že odpověď je jednořádková.
+- Hlídá UTF-8 encoding na výstupu (socket writer).
+
+Příklady:
+- BC -> "BC <my_ip>"
+- AC -> "AC <account>/<my_ip>"
+- AD/AW/AR -> jen "AD" / "AW" / "AR"
+- AB -> "AB <number>"
+- BA -> "BA <number>"
+- BN -> "BN <number>"
+- error -> "ER <message>"
+
+======================================================================
+3) BUSINESS LOGIC LAYER – bankovní logika + command handlers
+======================================================================
+
+3.1 LOCAL HANDLERS (Command Pattern)
+Úloha:
+- Implementace jednotlivých povinných příkazů jako samostatné handlery.
+- Každý handler má jen jednu odpovědnost (BC handler, AC handler, ...).
+
+Jak navazují:
+- Router zavolá příslušný handler.
+- Handler zavolá Bank Service / Repository.
+- Vrátí výsledek (success nebo business error -> ER).
+
+Příklady:
+- BCHandler:
+  - vrátí moji ip jako kód banky
+- ACHandler:
+  - vytvoří nový účet v rozmezí 10000–99999
+  - uloží do DB
+  - vrátí account/ip
+- ADHandler:
+  - ověří účet existuje
+  - ověří number >= 0
+  - update balance + záznam transakce
+- AWHandler:
+  - ověří zůstatek >= amount, jinak ER "Není dostatek..."
+- ABHandler:
+  - vrátí balance
+- ARHandler:
+  - povolí smazat jen pokud balance == 0
+- BAHandler:
+  - spočítá sum(balance) přes všechny účty
+- BNHandler:
+  - spočítá count(accounts)
+
+------------------------------------------------------------
+
+3.2 BANK SERVICE (doménová logika + thread-safety)
+Úloha:
+- Skutečná bankovní pravidla a práce s účty.
+- Zajišťuje thread-safe operace (více klientů může sahat na účty zároveň).
+
+Jak funguje:
+- používá repository / DB pro persistenci
+- kritické operace (deposit/withdraw/remove) dělá atomicky:
+  - transakce v DB nebo synchronizace/locks
+- vyhazuje business výjimky:
+  - AccountNotFound
+  - InsufficientFunds
+  - InvalidAmount
+  - CannotRemoveNonZeroBalance
+
+Napojení:
+- volá Repositories
+- je volán Local Handlers
+
+------------------------------------------------------------
+
+3.3 PROXY SERVICE (ESSENTIALS)
+Úloha:
+- Když přijde AD/AW/AB s jinou IP, node se chová jako proxy:
+  - otevře socket na cílovou banku
+  - pošle jí přesně stejný příkaz
+  - přečte odpověď
+  - vrátí odpověď původnímu klientovi
+
+Jak funguje:
+- validate: příkaz musí být AD/AW/AB (jen tyto)
+- connect(target_ip, target_port) s timeoutem (default 5s)
+- send line (UTF-8) + newline
+- read one line response (UTF-8)
+- pokud timeout / connect fail -> ER "Timeout / nelze se připojit"
+- loguje: "PROXY to <ip> cmd=<AD> result=<...> duration=<ms>"
+
+Důležitý detail:
+- Proxy nesmí měnit formát odpovědi.
+- Proxy jen přeposílá a vrací.
+
+======================================================================
+4) NETWORK DISCOVERY + ROBBERY PLAN (HACKER NODE)
+======================================================================
+
+4.1 NETWORK SCANNER (scan celé sítě)
+Úloha:
+- Najít, které banky (nody) v síti běží.
+- Zjistit pro každou banku:
+  - BA = kolik má peněz
+  - BN = kolik má klientů
+- Všechno s timeouty a paralelně.
+
+Jak funguje:
+- Scan Producer:
+  - vygeneruje rozsah IP adres (např. 10.1.2.1–10.1.2.254)
+  - vytvoří scan task pro každou IP
+  - vloží do Scan Queue
+- Scan Queue:
+  - thread-safe fronta pro scan tasky
+- Scan Consumers (např. 50 workerů):
+  - vezmou IP
+  - pokusí se connectnout na target port
+  - pošlou "BC" (ověření že běží banka)
+  - pokud odpoví "BC <ip>":
+    - pošlou "BA" a "BN" a přečtou odpovědi
+  - výsledek pošlou do Discovered Queue
+  - timeouty a chyby logují, ale scanner pokračuje dál
+- Aggregator:
+  - sbírá výsledky z Discovered Queue
+  - skládá network_map: ip -> (amount, clients)
+  - loguje summary (kolik bank nalezeno, kolik timeoutů)
+
+Napojení:
+- Robbery Planner dostane z Aggregatoru kompletní mapu bank.
+
+------------------------------------------------------------
+
+4.2 ROBBERY PLANNER (výběr bank k vyloupení)
+Úloha:
+- Vstup: cílová částka (RP <number>) + seznam bank (ip, BA, BN)
+- Výstup: seznam bank k vyloupení.
+- Omezení zadání: lze vyloupit jen celou banku nebo nic (subset bank).
+- Optimalizace:
+  1) dostat se co nejblíž cílové částce (ideálně >= nebo co nejblíž dle pravidla)
+  2) při podobné částce minimalizovat počet poškozených klientů (součet BN)
+
+Jak funguje (fáze):
+- FÁZE 1: Preprocessing
+  - odfiltruje banky s BA=0
+  - připraví list bank a jejich (value=BA, cost=BN)
+- FÁZE 2: Greedy (rychlý první návrh)
+  - seřadí banky podle amount
+  - zkouší skládat částku rychle k cíli
+  - dá “fast solution”
+- FÁZE 3: Dynamic Programming / optimalizace
+  - hledá lepší kombinace (subset sum / knapsack varianta)
+  - cílem je lepší přesnost k cíli a méně klientů
+- FÁZE 4: Selection
+  - vybere nejlepší plán podle pravidel (nejblíž cíli, potom minimum klientů)
+- Response:
+  - vrátí "RP <text>" např.:
+    "RP K dosažení 1000000 je třeba vyloupit banky 10.1.2.3 a 10.1.2.85 a bude poškozeno 21 klientů."
+
+======================================================================
+5) DATA LAYER – uložení dat, aby se po restartu nic neztratilo
+======================================================================
+
+5.1 MODELS
+- Account: account_number, bank_ip, balance
+- Transaction: type, amount, timestamp, source_ip
+- (volitelně) BankInfo: ip, last_seen, stats
+
+5.2 REPOSITORIES
+Úloha:
+- Oddělit DB logiku od business logiky.
+- Poskytnout metody typu:
+  - saveAccount(), findAccount(), updateBalance(), deleteAccount()
+  - sumAllBalances(), countAccounts()
+  - insertTransaction()
+
+5.3 SQLITE DATABASE (+ volitelně JSON backup)
+Úloha:
+- SQLite jako trvalé úložiště (accounts + transactions).
+- Při startu se načte stav z DB.
+- Při operacích se DB aktualizuje.
+- Volitelně periodický export do JSON jako druhotná záloha.
+
+======================================================================
+6) CROSS-CUTTING – věci napříč aplikací
+======================================================================
+
+6.1 CONFIG MANAGER
+- Načítá konfiguraci:
+  - port (65525–65535)
+  - moje IP (auto nebo ručně)
+  - request timeout (default 5s)
+  - client timeout
+  - scan rozsah a scan timeouty
+- Poskytuje to ostatním modulům jako jednotné API.
+
+6.2 LOGGER
+- Loguje:
+  - start/stop serveru
+  - připojení/odpojení klientů
+  - každý příkaz + výsledek + duration
+  - proxy přeposílání
+  - scan výsledky a timeouty
+- Cíl: z logů zpětně dohledat co se dělo.
+
+6.3 EXCEPTIONS
+- Vnitřní chyby mapuje na ER <message>:
+  - ParseException -> ER "Formát není správný."
+  - InsufficientFunds -> ER "Není dostatek finančních prostředků."
+  - TimeoutException -> ER "Timeout, zkuste to později."
+- Nikdy nepustí stacktrace do klienta, ale vždy se zaloguje.
+
+6.4 STATISTICS
+- Metriky:
+  - počet requestů, průměrné časy, počet ER
+  - počet proxy callů
+  - výsledky scanů (nalezené banky, timeout rate)
+- Vhodné pro obhajobu (monitoring/provozní pohled).
+
+======================================================================
+7) END-TO-END TOKY (jak to teče od začátku do konce)
+======================================================================
+
+TOK A: Lokální příkaz (např. AB 10001/<moje_ip>)
+1) PuTTY pošle řádek "AB 10001/10.1.2.3"
+2) Connection Producer přijme spojení a dá ho do Task Queue
+3) Consumer přečte řádek a zavolá Command Processor
+4) Parser vytvoří request AB(account=10001, ip=10.1.2.3)
+5) Router vyhodnotí ip == moje_ip -> local
+6) ABHandler zavolá Bank Service -> Repository -> DB -> získá balance
+7) Response Builder vrátí "AB 2000"
+8) Consumer odešle "AB 2000\n" zpět do PuTTY
+
+TOK B: Proxy příkaz (např. AB 10001/cizi_ip)
+1) PuTTY pošle "AB 10001/10.1.2.50"
+2) Parser OK, Router zjistí ip != moje_ip -> proxy
+3) Proxy Service connectne na 10.1.2.50:port
+4) Pošle "AB 10001/10.1.2.50"
+5) Přečte odpověď třeba "AB 999"
+6) Vrátí ji původnímu klientovi beze změny
+7) Vše loguje (proxy duration, timeouty)
+
+TOK C: RP (robbery plan)
+1) PuTTY pošle "RP 1000000"
+2) Router pošle do Hacker Handleru
+3) Network Scanner paralelně projde síť a získá pro banky BA+BN
+4) Aggregator vytvoří mapu bank
+5) Robbery Planner spočítá nejlepší subset bank
+6) Response Builder vrátí "RP ... seznam bank ... počet klientů ..."
+7) Odpověď odešle klientovi
+
+KONEC DETAILNÍHO POPISU

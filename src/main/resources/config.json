@@ -1,0 +1,38 @@
+{
+  "server": {
+    "port": 65530,
+    "acceptTimeout": 1000,
+    "clientTimeout": 30000,
+    "requestTimeout": 5000
+  },
+  "network": {
+    "localIp": "auto",
+    "ipRange": "auto",
+    "scanTimeout": 2000,
+    "scanWorkers": 50,
+    "proxyTimeout": 5000,
+    "proxyMaxConnections": 5
+  },
+  "processing": {
+    "taskQueueSize": 100,
+    "consumerWorkers": 20
+  },
+  "database": {
+    "path": "data/bank.db",
+    "enableWal": true,
+    "backupEnabled": true,
+    "backupPath": "data/backup.json",
+    "backupInterval": 300000
+  },
+  "logging": {
+    "level": "INFO",
+    "logToFile": true,
+    "logPath": "logs/bank.log",
+    "maxFileSize": "10MB",
+    "maxFiles": 30
+  },
+  "features": {
+    "proxyEnabled": true,
+    "hackerMode": true
+  }
+}
