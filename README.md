@@ -1,8 +1,8 @@
 # P2P Bank Node - HACKER EDITION
 
-Bankovní P2P aplikace s podporou proxy přeposílání a network discovery pro plánování loupeží.
+Bank P2P application with proxy forwarding support and network discovery for robbery planning.
 
-## Architektura
+## Architecture
 
 ### Vrstvy aplikace:
 
