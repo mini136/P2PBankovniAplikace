@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * ClientConsumer - Consumer Pattern
- * Bere tasky z fronty a obsluhuje klienty
+ * Takes tasks from queue and handles client requests with timeout protection
  */
 public class ClientConsumer implements Runnable {
     private static final Logger logger = LoggerFactory.getLogger(ClientConsumer.class);
