@@ -7,7 +7,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Statistics - Observer Pattern / Singleton
- * Thread-safe statistiky serveru
+ * Thread-safe server statistics with performance monitoring
  */
 public class Statistics {
     private static final Logger logger = LoggerFactory.getLogger(Statistics.class);
