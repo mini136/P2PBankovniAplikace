@@ -8,10 +8,13 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.*;
 
 /**
- * Stress Test - Bombarduje server příkazy a měří výkon
+ * Stress Test - Performance testing tool for P2P Bank Node
  * 
- * Spouští multiple threads, každý posílá random příkazy
- * Měří: throughput, latency, error rate, success rate
+ * Launches multiple threads, each sending random commands
+ * Measures: throughput, latency, error rate, success rate, percentiles
+ * (P50-P99)
+ * 
+ * @version 1.1.0 - Added bank IP auto-detection and comprehensive metrics
  */
 public class StressTest {
     private static final String HOST = "localhost";
