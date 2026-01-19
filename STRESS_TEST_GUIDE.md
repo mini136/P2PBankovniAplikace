@@ -1,11 +1,11 @@
-# Stress Test - Návod k použití
+# Stress Test - Usage Guide
 
-Tento stress test bombarduje server příkazy a měří výkon aplikace pod zátěží.
+This stress test tool bombards the server with commands and measures application performance under load.
 
-## 🚀 Jak spustit
+## 🚀 How to Run
 
-### 1. Spusť server
-Nejdříve musí běžet bank server:
+### 1. Start the server
+First, the bank server must be running:
 ```bash
 .\run.bat
 ```
