@@ -1,0 +1,189 @@
+Vaším úkolem je vytvořit pomocí povolených programovacích jazyků a technologií node (uzel) dle architektonického návrhového vzoru P2P (peer to peer). Každý node bude reprezentovat banku, kterou znáte ze svého života. Banku ve které lze vytvořit bankovní účet, vložit do ní peníze nebo je vybrat. V řešení byste měli prezentovat své dovednosti ze všech předchozích úloh a využít maximum kódu, který je univerzální a lze jej využívat i v tomto projektu.
+
+Celý P2P systém se tak bude skládat z mnoha různých bank jednotlivých žáků a dohromady tvořit velký mezibankovní systém výměny informací, který budeme testovat použitím ve třídě tak, že všichni najednou spustíme své aplikace a budeme v nich pracovat najednou. Neřešíme měnu, tedy všecny částky jsou v amerických dolarech a k aplikaci se musí dát připojit také pomocí PuTTY a posílat příkazy "ručně". 
+
+Vaše bankovní aplikace (node) musí být spustitelná na školním PC a komunikovat prostřednictvím školní PC sítě bez použití IDE a pomocí TCP/IP naslouchat na libovolném portu 65525 až 65535.
+
+Komunikace pak bude probíhat pomocí přesně určených příkazů, které budou zasílný jako text v UTF-8 kódování. Každý příkaz musí začínat dvoupísmenným kódem příkazu, například BC. Na každý příkaz musí být zaslána také odpoveď, která bude začínat stejným kódem jako příkaz, nebo kódem chyby ER. Povolené příkazy jsou tyto:
+
+BC - Bank code
+Příkaz BC vrací kód banky. Jako kód banky musíte použít svou aktuální IP adresu. Příkaz se používá často proto, aby se zjistilo, zdali na daném PC běží bankovní aplikace. Podobně jako například ping. Ukázka použití 
+
+BC 
+
+BC 10.1.2.3
+
+První příkaz jsme poslali (BC) a odpověď (BC 10.1.2.3) jsme obdrželi zpět. Pokud dojde k chybě může komunikace proběhnout například takto:
+
+BC
+
+ER Chyba v aplikaci, prosím zkuste to později.
+
+AC - Account create
+Příkaz AC vytvoří v bance nový bankovní účet a vrátí zpět tomu, kdo ho spustil jako odpověď číslo tohoto účtu. Číslo účtu musí být v rozmezí 10000 až 99999 a můžete ho volit jak chcete, jen se nesmí samozřejmě v rámci Vaší banky opakovat, jako ve skutečné bance.
+
+AC
+
+AC 10001/10.1.2.3
+
+V případě chyby to může vypadat například takto:
+
+AC
+
+ER Naše banka nyní neumožňuje založení nového účtu.
+
+AD - Account deposit
+Příkaz AD umožňuje vložit na bankovní účet peníze. Syntaxe je složená z kódu příkazu, který následuje mezera, pak číslo účtu, lomítko a kód banky. Dále mezera a částka. Například vložení tří tisíc korun na bankovní účet 10001/10.1.2.3 může vypadat takto:
+
+AD 10001/10.1.2.3 3000
+
+AD
+
+Pokud ale někdo pošle například příkaz špatně, nebo nastane jiná chyba, může to vypadat třeba takto:
+
+AD neco/10.1.2.3 +3000
+
+ER číslo bankovního účtu a částka není ve správném formátu.
+
+AW - Account withdrawal
+Příkaz AW umožňuje vybrat z bankovního účtu peníze. Syntaxe i chování je stejné jako v u příkazu AD, důležité je, že se nepíše znaménko. Pokud chci vybrat dva tisíce z účtu 10001/10.1.2.3 lze to takto
+
+AW 10001/10.1.2.3 2000
+
+Aw
+
+Pokud není dost peněz, můžete ale dopadnout i takto:
+
+AW 10001/10.1.2.3 2000
+
+ER Není dostatek finančních prostředků.
+
+AB - Account balance
+Vrací aktuální zůstatek na účtu. Použití je jednoduché:
+
+AB 10001/10.1.2.3
+
+AB 2000
+
+Pokud není dost peněz, můžete ale dopadnout i takto:
+
+AW 100/10.10.100.300
+
+ER Formát čísla účtu není správný.
+
+AR - Account remove
+Smaže bankovní účet, ale pozor - pouze pokud je zůstatek 0. Jednoduše funuguje takto:
+
+AR 10001/10.1.2.3
+
+AR
+
+Ukažme si nyní na delším příkladu, jak zkontrolujeme zůstatek a pokusíme se vymazat účet. To vyhodí chybu. Následně peníze vybereme a znovu se ho pokusíme vymazat, což už proběhne bez problémů:
+
+AB 89500/10.1.2.3
+
+AB 2000
+
+AR 89500/10.1.2.3
+
+ER Nelze smazat bankovní účet na kterém jsou finance.
+
+AW 89500/10.1.2.3 2000
+
+AW
+
+AR 89500/10.1.2.3
+
+AR
+
+BA - Bank (total) amount
+Příkaz BA zjistí celkový součet všech finančních prostředků ve Vaší bance, tj. na všech účtech dohromady. Je to jednoduché, například takto lze zjistit, že v této bance je sedm miliónu a nějaké drobné..
+
+BA
+
+BA 7001211
+
+BN  - Bank number (of clients)
+Tento příkaz vypíše počet klientů, kteří mají v bance aktuálně bankovní účet.
+
+BN
+
+BN 5
+
+Přehled všech povolených příkazů
+Pro jistotu si uveďme kompletní přehled všech povolených příkazů. Jsou povoleny jen tyto příkazy a žádné jiné, nebo jiné formáty.
+
+Název 	Kód 	Volání	Odpověď při úspěchu	Odpověď při chybě
+Bank code	BC	BC	BC <ip>	ER <message>
+Account create	AC	AC	AC <account>/<ip> 	ER <message>
+Account deposit	AD	AD <account>/<ip> <number>	AD	ER <message>
+Account withdrawal	AW	AW <account>/<ip> <number>	AW	ER <message>
+Account balance	AB	AB <account>/<ip>	AB <number>	ER <message>
+Account remove	AR	AR <account>/<ip>	AR	ER <message>
+Bank (total) amount	BA	BA	BA <number>	ER <message>
+Bank number of clients	BN	BN	BN <number>	ER <message>
+Vysvětlení k <ip>, <account> a <number>
+<ip> IP adresa ve formátu 0.0.0.0 až 255.255.255.255, která se používá jako kód banky, tj. unikátní indentifikátor každé banky v naší síti.
+<account> Kladné celé číslo v rozsahu 10000 až 99999 (deset tisíc až devadesát devět tisíc devět set devadesát devět)
+<number> Nezáporné celé číslo v rozsahu 0 až  9223372036854775807 (nula až dvě na šedesátou třetí, mínus jedna, tedy velikost 64bitového datového typu, zpravidla označovaného jako long)
+Vysvětlení k příkazu ER a <message>
+Pokud Váš program selže, nebo dostane nějaký neplatný příkaz, vrací místo správné odpovědi kód ER následovaný chybovou hláškou v českém nebo anglickém jazyce, která je od kódu oddělena mezerou. Délka není omezena, ale doporučujeme jednu větu. Na jeden problém může být jen jedna chybová hláška a pokud v ní chcete zachytit více skutečností, použijte souvětí.
+
+Konfigurace
+V programu implementujte nastavitelný timetout defaultně na 5 sec pro všechny odpovědi na volání příkazů a také vytvořte timeout pro obsluhu klientů. Pokud něco potrvá déle, pracujte s tím jako s chybou. Dále musíte umět nastavit port, na kterém Vaše aplikace naslouchá a pokud nenačítate IP adresu dynamicky tak i tu. Další konfiguraci necháváme na Vás.
+
+Logování
+Vaše aplikace musí umět správně logovat svůj provoz i provoz dalších nodu, se kterými spolupracovala. Z logů zpětně musí být dohledatelné co se děje.
+
+Dokumentace
+Dokumentace k programu musí obsahovat způsob spuštění i ovládání aplikace a také další dvě povinné položky
+
+1) použité zdroje, ze kterých jste čerpali. Pokud použijete k vytvoření ChatGPT nebo jinou AI, uveďte link na konkrétní rozhovor a promptování.
+
+2) seznam odkazů na zdrojový kód, který je znovypoužitý z předchozích projektů
+
+Kvalitu použitých zdrojů a množství kódu, který se Vám podařílo znovu-použít z předchozích projektů budeme hodnotit a to tak, že v případě neexistence nebo nekvality zdrojů, či neschopnosti použít znovu svůj starší zdrojový kód zhoršíme známku jeden nebo dva stupně.
+
+Známkování
+V tomto projektu si skupinu vybíráte samostatně. Pozor ale na to, že některé skupiny při splnění zadání mohou přínést například maximálně známku 3 - dobrý nebo 4 - dostatečný a jen jedna skupina zadání umožní získat známku 1 - výborný. Volte si tedy chytře a s vědomím toho, že práci musíte obhájit a je i možné, že ji bude testovat jiná osoba. Můžete být i požádání o rozšíření nebo změnu, některých konstrukcí. Lehčí zadání Vám tedy umožní snažší obhajobu, větší šanci při testování, ale lze dosáhnout jen hoších známek. Těžší zadání umožní získat třeba i jedničku, ale za cenu  obhajoby i testování ve složitějším režimu, protože zadání vyžaduje složitější řešení.
+
+BASIC BANK NODE
+
+Vytvořte výše uvedené zadání tak jak je, bez chyb podle kritérií hodnocení, tj. včetně testování, konfigurovatelnost a s dobrou architekturou tak, aby se při vypnutí nebo restartu aplikace neztratila informace o bankovních účtech a jejich částkách. 
+
+Možné známky: 3 - dobrý, 4 - dostatečný, nebo 5 - nedostatečný.
+
+ESSENTIALS BANK NODE
+
+Vytvořte výše uvedené zadání podle BASIC BANK NODE a přidejte funkcionalitu tak, aby příkazy AD, AW, AB pokud přijmou jiný kód banky (ip adresu), než tu kterou má Vaše aplikace fungovali jako proxy. To znamená připojili se na aplikaci Vašeho spolužáka podle zadané ip adresy (kódu banky), příkaz provedli a vrátily výsledek.
+
+Možné známky: 2 - chvalitebný, 3 - dobrý, 4 - dostatečný, nebo 5 - nedostatečný.
+
+HACKER BANK NODE
+
+Vytvořte výše uvedené zadání podle ESSENTIALS BANK NODE a přidejte funkcionalitu jako příkaz RP - robbery plan se syntaxí RP <number> pouze pro Váš server, která umožní vypsat plán loupeže podle aktuálního stavu P2P sítě s tím, že lze vyloupit vždy a pouze celou banku nebo nic.
+
+Uživatel zadá cílovou částku pro loupež. Například RP 1000000
+Aplikace projde celou síť a zjistí kolik peněz je aktuálně v které bance a kolik klientů tam je. Například
+10.1.2.3 má celkem 500000 a 10 klientů
+10.1.2.4 má celkem 100200 a 2 klienty
+atd. atd..
+Loupež se naplánuje tak, aby se dosáhlo co nejblíže cílové částce a zároveň bylo okradeno co nejméně klientů. Odpovědí na příkaz bude seznam bank k vyloupení ve formátu RP <message>. Text je na Vás, například: RP K dosažení 1000000 je třeba vyloupit banky 10.1.2.3 a 10.1.2.85 a bude poškozeno jen 21 klientů.
+Možné známky: jakékoliv.
+
+FAQ a časté chyby
+Nesnažte se programovat klienta, použijte PuTTy nebo telnet. 
+Nepleťe si to P2P s architekturou klient/server, tu zde neprogramujeme.
+Neměňte příkazy, používejte výhradně ty povolené a přesně v tom tvaru, v jaké mají být. Když si zavedete vlastní příkazy, tak Váš program nepůjde projit s programy spolužáků.
+Nezapomeňte na timeouty. Je to klíčová část programu. Je třeba hlídat timeout jak při scanování sítě,  tak i při každé komunikaci. Kdykoli se může každý připojený program nebo PuTTy náhle odpojit nebo dlouho nereagovat.
+Netestujte program sami, vždy testujte propojení Vašeho programu s programy spolužáků. Nakonec bude třeba postavit síť těchto propojení, takže je celkem jedno, zda-li Vám program pracuje na localhostu... důležité je, aby spolupracoval s programy dalších lidí.
+Nezapomeňte, že program nemusí mít žádné UI, ale musí logovat.
+Program by měl pracovat s více klienty paralerně a měl by využívat fyzickou paralerizaci, proto si dejte pozor knihovny, které poskytují jen souběžnost, ale skutečně paralerně neběží..
+Program který jen funguje nestačí! Nezapomeňte, že hodnotíme především Vás. Vymyslete vlastní rozšíření, vylepšení, architekturu, monitoring, sledování a statisticky sítě apod.
+Zprávy jsou jednořádkové. Víceřadkové zprávy neodpovídají komunikačnímu protokolu. Tedy každá zpráva končí znakem pro zalomení řádku.
+Způsob trvalého uložení dat je volbou autora. Budeme ale hodnotit jak kvalitní volbu autor udělal. Nic nezakazujeme, ale samozřejmě doporučujeme vždy volbě přizpůsobit architekturu aplikace tak, aby žák předvedl co nejvíce svých znalostí. Na achitektuře ve vztahu k persistentnímu úložišti a případně na návrhových vzorech nejen v této oblasti záleží více, než na tom který typ úložiště byl zvolen, pokud nebyl zvolen úplně nevhodně.
+Hodnocení znovu-použítí kódu je založeno na tom, že žák dokáže využít svůj předchozí zdrojový kód tak, že ušetří co nejvyšší množství MD, MH (man-day, man-hour) a nebo jeho použítí bylo jinak užitečné. Vyšší míra užitečného využití vlastního kódu z autorovy předchozí práce bude hodnocena velmi kladně a naopak neschopnost použít nic, ze své předchozí práce značí velký problém.
+Program po přijetí příkazu odpoví, ale neměl by automaticky odpojit klienta. Spojení by měl ukončovat klient, který ho začal. Není tedy správné v případě, že přijde nějaký příkaz ho sice splnit ale následně spojení ukončit dříve, než byde timeout.
+Velikost písmen (malá, velká), jinak nazývaná case-senstive zde není určena. Příkazy v ukázkách jsou velkými písmeny a ty musí fungovat vždy. Pokud program vytvoříte tak, že bude akceptovat i malá písmena, může to být výhoda. Nelze ale garantovat, že ostatní programy Vašich spolužáků budou malá písmena akceptovat.
+(pokud máte nějakou otázku k zadání, pošlete na mandik@spsejecna.cz a my zde zveřejníme odpověď)
+Naposledy změněno: středa, 14. ledna 2026, 14.10

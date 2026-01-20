@@ -20,7 +20,7 @@ public class Statistics {
     private final AtomicLong totalProxyCalls = new AtomicLong(0);
     private final AtomicLong totalScanAttempts = new AtomicLong(0);
     private final AtomicLong totalScanSuccesses = new AtomicLong(0);
-    
+
     private final long startTime;
 
     private Statistics() {
@@ -65,15 +65,14 @@ public class Statistics {
 
     public StatisticsSnapshot getSnapshot() {
         return new StatisticsSnapshot(
-            totalConnections.get(),
-            activeConnections.get(),
-            totalCommands.get(),
-            totalErrors.get(),
-            totalProxyCalls.get(),
-            totalScanAttempts.get(),
-            totalScanSuccesses.get(),
-            System.currentTimeMillis() - startTime
-        );
+                totalConnections.get(),
+                activeConnections.get(),
+                totalCommands.get(),
+                totalErrors.get(),
+                totalProxyCalls.get(),
+                totalScanAttempts.get(),
+                totalScanSuccesses.get(),
+                System.currentTimeMillis() - startTime);
     }
 
     public void logSnapshot() {
@@ -99,8 +98,8 @@ public class Statistics {
         public final long uptimeMs;
 
         public StatisticsSnapshot(long totalConnections, long activeConnections,
-                                 long totalCommands, long totalErrors, long totalProxyCalls,
-                                 long totalScanAttempts, long totalScanSuccesses, long uptimeMs) {
+                long totalCommands, long totalErrors, long totalProxyCalls,
+                long totalScanAttempts, long totalScanSuccesses, long uptimeMs) {
             this.totalConnections = totalConnections;
             this.activeConnections = activeConnections;
             this.totalCommands = totalCommands;
